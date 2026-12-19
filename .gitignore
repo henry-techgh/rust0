@@ -5,3 +5,8 @@
 *.pdb
 *.exe
 .DS_Store
+
+/report.md
+/log_report.md
+/log_report.json
+/log_prompt.txt
