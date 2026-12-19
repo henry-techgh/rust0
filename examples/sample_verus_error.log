@@ -1,0 +1,9 @@
+error: postcondition not satisfied
+  --> examples/fail_loop_invariant.rs:4:5
+   |
+4  |     fn sum_to(n: u32) -> (s: u32) {
+   |     ^^^^^^^
+   |
+   = note: invariant missing in loop at line 8
+error: possible arithmetic overflow
+  --> examples/fail_overflow.rs:7:22

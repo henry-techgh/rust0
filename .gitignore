@@ -1,1 +1,7 @@
-/target
+/target/
+/report.json
+/fix_prompt.txt
+/log_prompt.txt
+*.pdb
+*.exe
+.DS_Store
