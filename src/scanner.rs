@@ -1,7 +1,26 @@
 use crate::model::{Diagnostic, FileReport};
 use std::fs;
-use std::path::Path;
+//修改顶部导入 use std::path::Path;
+use std::path::{Path, PathBuf};
 
+//入口函数，接收文件或目录，并返回多个文件
+//原函数只扫描目录第一层，而不递归子目录
+pub fn scan_path(path: &Path) -> Vec<FileReport> {
+    let mut files: Vec<PathBuf> = Vec::new();
+
+    if path.is_dir() {
+        collect_rs_files(path, &mut files);
+        files.sort(); // 跨子目录保持输出顺序稳定
+    } else if path.is_file() {
+        files.push(path.to_path_buf());
+    }
+
+    files
+        .into_iter()
+        .map(|p| scan_file(&p))
+        .collect::<Vec<FileReport>>()
+}
+/*原函数
 pub fn scan_path(path: &Path) -> Vec<FileReport> {
     let mut reports = Vec::new();
     if path.is_dir() {
@@ -18,11 +37,45 @@ pub fn scan_path(path: &Path) -> Vec<FileReport> {
         reports.push(scan_file(path));
     }
     reports
+}*/
+
+//递归收集目录下所有 .rs 文件
+//使用迭代器链 + Option/Result，并跳过符号链接避免目录环
+//添加的辅助函数
+fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(_) => return,
+    };
+
+    let mut paths: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok())
+        .filter_map(|entry| match entry.file_type() {
+            Ok(ft) if ft.is_symlink() => None, //避免符号链接死循环
+            Ok(_) => Some(entry.path()),
+            Err(_) => None,
+        })
+        .collect();
+
+    paths.sort();
+
+    for p in paths {
+        if p.is_dir() {
+            collect_rs_files(&p, out);
+        } else if p.is_file()
+            && p.extension().and_then(|s| s.to_str()) == Some("rs")
+        {
+            out.push(p);
+        }
+    }
 }
 
+//扫描单个文件，并生成filereport
+//字符串/注释里的关键字可能干扰，后续可优化
 fn scan_file(path: &Path) -> FileReport {
     let file_str = path.display().to_string();
     let content = fs::read_to_string(path).unwrap_or_default();
+    //fs::read_to_string 读整个文件，失败时用 unwrap_or_default() 变成空字符串,此处待优化
     let lines: Vec<&str> = content.lines().collect();
 
     let mut diagnostics = Vec::new();
@@ -33,7 +86,7 @@ fn scan_file(path: &Path) -> FileReport {
         let line_no = i + 1;
         let line = raw.trim();
         if line.starts_with("//") || line.starts_with("/*") || line.starts_with("*") {
-            continue;
+            continue;//重复代码，可优化
         }
 
         if line.contains("fn ") {
@@ -47,6 +100,7 @@ fn scan_file(path: &Path) -> FileReport {
         // 1. 循环缺少 invariant / decreases
         if line.starts_with("while ") || line == "loop {" || line.starts_with("loop ") {
             let lookahead = &lines[i..(i + 6).min(lines.len())];
+            //用 &lines[i..(i + 6).min(lines.len())] 往后看最多 6 行，这无法真正解决问题，待优化
             let block = lookahead.join("\n");
             if !block.contains("invariant") {
                 diagnostics.push(Diagnostic {
@@ -70,6 +124,7 @@ fn scan_file(path: &Path) -> FileReport {
                     obligation: Some("decreases".into()),
                 });
             }
+            //是否有 invariant / decreases 的判断仅仅是看后续几行是否包含关键字，这可能会误报或漏报，待优化
         }
 
         // 2. 除零/取模风险
@@ -125,6 +180,7 @@ fn scan_file(path: &Path) -> FileReport {
     }
 }
 
+//从一行代码里提取函数名
 fn extract_fn_name(line: &str) -> Option<String> {
     let idx = line.find("fn ")?;
     let rest = &line[idx + 3..];
