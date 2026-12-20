@@ -65,7 +65,9 @@ cargo test
 ```
 ### 4.3 静态扫描 + 三种输出
 
+```powershell
 cargo run -- scan examples --json report.json --md report.md --prompt fix_prompt.txt
+```
 
 - 递归扫描 examples/ 下所有 .rs 文件（含 examples/nested/）；
 - 检查循环缺少 invariant / decreases、除零/取模、溢出风险、.unwrap() 等；
@@ -102,7 +104,18 @@ cargo run -- parse-log examples/sample_verus_error.log --json log_report.json --
 - AI_REVIEW_LOG.md
 - PRODUCT_FEEDBACK.md
 
-## 7.已知限制与下一步
+## 7. 已知限制与下一步
 - 当前静态扫描为行级 + 简单括号配对启发式，不是完整 Rust AST；原始字符串、跨行块注释、宏展开仍属边界情况。
 - 尚未直接拉起真实 verus 二进制；设计上可在 runner 层通过 std::process::Command 封装并复用现有日志解析器。
 - 下一步：引入 AST（syn/tree-sitter）、可选真实 Verus runner。
+
+## 8. 演示截图
+
+### 单元测试全部通过
+![alt text](image.png)
+
+### 静态契约扫描与 Markdown 报告
+![scan report](docs/screenshots/02-scan-report.png)
+
+### Verus 风格日志解析
+![parse log](docs/screenshots/03-parse-log-report.png)
