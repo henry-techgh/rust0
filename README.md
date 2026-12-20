@@ -112,7 +112,7 @@ cargo run -- parse-log examples/sample_verus_error.log --json log_report.json --
 ## 8. 演示截图
 
 ### 单元测试全部通过
-![alt text](image.png)
+![scan report](docs/screenshots/01-cargo-test.png)
 
 ### 静态契约扫描与 Markdown 报告
 ![scan report](docs/screenshots/02-scan-report.png)
