@@ -60,20 +60,34 @@ CLI args (src/main.rs)
 - 无需提前安装 Verus：日志解析支持离线 fixture，静态扫描直接读取 `.rs` 源码
 
 ### 4.2 运行测试
-- 预期：
-- cargo test 全部通过（scanner / report / log_parser 单测）
-- report.md 生成静态扫描摘要与诊断表格
-- sample_verus_error.log 解析出 2 条独立诊断（行号分别绑定到对应 --> 位置）
-
 ```powershell
 cargo test
+```
+### 4.3 静态扫描 + 三种输出
 
-# 静态扫描 + 三种输出
 cargo run -- scan examples --json report.json --md report.md --prompt fix_prompt.txt
 
-# 解析离线 Verus 风格错误日志
+- 递归扫描 examples/ 下所有 .rs 文件（含 examples/nested/）；
+- 检查循环缺少 invariant / decreases、除零/取模、溢出风险、.unwrap() 等；
+
+### 4.4 解析离线 Verus 风格错误日志
+
+- 预期将 sample_verus_error.log 解析为 2 条独立诊断（分别对应 fail_loop_invariant.rs:4 和 fail_overflow.rs:7）
+```powershell
+
 cargo run -- parse-log examples/sample_verus_error.log --json log_report.json --md log_report.md --prompt log_prompt.txt
 ```
+
+### 4.5 输出示例（终端摘要）
+
+=== Static Contract Scan ===
+[FAIL(static)] examples\fail_loop_invariant.rs (2 issues)
+  L8 [error][missing_invariant] 循环缺少 invariant，可能导致验证失败或无法归纳 (fn: sum_to)
+  L8 [warning][missing_decreases] 循环缺少 decreases，终止性可能无法证明 (fn: sum_to)
+
+=== Verus Log Diagnostics (2) ===
+  examples/fail_loop_invariant.rs:4 [verus_log] postcondition not satisfied | note: invariant missing in loop at line 8
+  examples/fail_overflow.rs:7 [verus_log] possible arithmetic overflow
 
 ## 5. 迭代记录
 - v0.1.0-prototype：零依赖可运行原型（固定窗口启发式 + 简单日志解析 + 终端/JSON/Prompt）
